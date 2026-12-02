@@ -72,7 +72,7 @@ class AghuService
                     'prontuario' => $prontuario,
                     'status'     => $response->status(),
                 ]);
-                return null;
+                throw new \RuntimeException('AGHU respondeu com erro.');
             }
 
             return $this->mapear((array) $response->json(), $prontuario);
@@ -83,15 +83,17 @@ class AghuService
                 'prontuario' => $prontuario,
                 'erro'       => $e->getMessage(),
             ]);
-            return null;
+            throw new \RuntimeException('AGHU indisponível.', 0, $e);
 
+        } catch (\RuntimeException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             // Qualquer outro erro inesperado
             Log::error('[AghuService] Erro inesperado ao consultar AGHU.', [
                 'prontuario' => $prontuario,
                 'erro'       => $e->getMessage(),
             ]);
-            return null;
+            throw new \RuntimeException('Erro inesperado ao consultar o AGHU.', 0, $e);
         }
     }
 

@@ -19,6 +19,10 @@ class SolicitacaoResource extends JsonResource
             'especialidade'    => $this->especialidade,
             'descricaoClinica' => $this->descricao_clinica,
             'dataSolicitacao'  => $this->data_solicitacao?->toIso8601String(),
+            'alerta'           => $this->alertaParaUsuario($request->user()) ? [
+                'tipo'  => $this->alerta_tipo,
+                'desde' => $this->alerta_em?->toIso8601String(),
+            ] : null,
             'prioridade'       => $this->whenLoaded('prioridade', fn () => $this->prioridade?->prioridade_final),
             'paciente'         => $this->whenLoaded('paciente', fn () => $this->paciente ? [
                 'id'         => $this->paciente->id_paciente,

@@ -179,4 +179,16 @@ class SolicitacaoTest extends TestCase
 
         $this->getJson('/api/solicitacoes/9999')->assertNotFound();
     }
+
+    public function test_put_sem_campos_validos_nao_grava_historico_de_edicao(): void
+    {
+        $medico = User::factory()->create();
+        $s = $this->criarSolicitacao($medico);
+        $this->autenticarComo($medico);
+
+        $this->putJson("/api/solicitacoes/{$s->id_solicitacao}", ['status' => 'Finalizado'])->assertOk();
+
+        $this->assertSame('Aguarda triagem', $s->fresh()->status);
+        $this->assertSame(0, $s->historico()->where('acao', 'EDICAO')->count());
+    }
 }

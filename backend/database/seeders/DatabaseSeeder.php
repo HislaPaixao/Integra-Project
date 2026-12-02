@@ -51,6 +51,7 @@ class DatabaseSeeder extends Seeder
             ['889900', 'Cirurgia geral', 'Hérnia inguinal sintomática à direita, com limitação de esforço físico.', Solicitacao::STATUS_FINALIZADO, 9],
         ];
 
+        $pendente = false;
         foreach ($casos as [$pront, $esp, $desc, $status, $dias]) {
             $s = Solicitacao::create([
                 'id_paciente' => $pacientes[$pront]->id_paciente, 'id_solicitante' => $medico->id,
@@ -61,6 +62,7 @@ class DatabaseSeeder extends Seeder
 
             if ($status === Solicitacao::STATUS_PENDENTE) {
                 $s->registrarHistorico($regulador, 'PENDENCIA', 'Informar carga tabágica (maços/ano) e se há exame de imagem recente.');
+                $pendente = true;
             }
             if (in_array($status, [Solicitacao::STATUS_TRIADO, Solicitacao::STATUS_FINALIZADO], true)) {
                 $prio = $status === Solicitacao::STATUS_TRIADO ? 'P1' : 'P3';
@@ -74,6 +76,10 @@ class DatabaseSeeder extends Seeder
                 $s->registrarHistorico($nir, 'REGULACAO', 'Agendado. Vaga disponível.');
             }
             $s->update(['status' => $status]);
+            if (!empty($pendente)) {
+                $s->sinalizar(User::PERFIL_SOLICITANTE, 'pendencia', $medico->id);
+                $pendente = false;
+            }
         }
     }
 }

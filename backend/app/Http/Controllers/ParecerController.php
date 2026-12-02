@@ -6,6 +6,7 @@ use App\Http\Requests\StoreParecerRequest;
 use App\Models\Parecer;
 use App\Models\Prioridade;
 use App\Models\Solicitacao;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use OpenApi\Attributes as OA;
@@ -65,8 +66,11 @@ class ParecerController extends Controller
                     ['id_regulador' => $request->user()->id, 'prioridade_final' => $prio, 'justificativa' => $texto]
                 );
                 $solicitacao->registrarHistorico($request->user(), 'TRIAGEM', "Prioridade {$prio}. {$texto}");
+                $solicitacao->limparAlerta(); // regulador executou a ação esperada
             } else {
                 $solicitacao->registrarHistorico($request->user(), 'PENDENCIA', $texto);
+                // Sino para o médico solicitante: há informação a responder neste item.
+                $solicitacao->sinalizar(User::PERFIL_SOLICITANTE, 'pendencia', (int) $solicitacao->id_solicitante);
             }
 
             return $parecer;

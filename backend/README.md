@@ -1,15 +1,18 @@
 # Integra / NIR — Backend Laravel
-**Módulo de Consultoria Ambulatorial | TakeOff RTIV**
+
+**Módulo de Consultoria Ambulatorial | Residência em Software & IA (Porto Digital — TakeOff RTIV)**
+
+API REST em **Laravel 12** com autenticação via **Laravel Sanctum**, documentação interativa **OpenAPI / Swagger (L5-Swagger)**, persistência em **PostgreSQL 16** e integração com o **AGHU**.
 
 ---
 
 ## Pré-requisitos
 
 | Ferramenta | Versão mínima |
-|------------|--------------|
-| PHP | 8.3+ |
+|---|---|
+| PHP | 8.2+ (testado em 8.3) com `pdo_pgsql`, `pgsql`, `pdo_sqlite`, `mbstring`, `openssl`, `xml`, `curl` |
 | Composer | 2.x |
-| PostgreSQL | 15+ |
+| PostgreSQL | 15+ (ou Docker Compose na raiz do repositório) |
 
 ---
 
@@ -23,46 +26,47 @@ composer install
 
 ### 2. Configurar variáveis de ambiente
 
+**Linux / macOS:**
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-No Windows PowerShell:
-
+**Windows (PowerShell):**
 ```powershell
 Copy-Item .env.example .env
+php artisan key:generate
 ```
 
-Edite o `.env` e preencha:
+Revise o arquivo `.env` conforme seu ambiente:
+- `DB_*` → credenciais do PostgreSQL (já alinhadas ao `docker-compose.yml` da raiz: banco `integra_nir`, usuário/senha `integra`).
+- `FRONTEND_URL` → origem do Angular para CORS (padrão `http://localhost:4200`).
+- `AGHU_MOCK=true` → usa os 6 pacientes simulados em `database/data/aghu_pacientes.json`. Para conectar ao AGHU real, defina `AGHU_MOCK=false` e preencha `AGHU_BASE_URL` e `AGHU_TOKEN`.
 
-- `DB_*` → credenciais do PostgreSQL;
-- `AGHU_BASE_URL` e `AGHU_TOKEN` → fornecidos pela equipe de TI do hospital;
-- `AI_API_KEY` → chave do provedor de IA (Gemini ou OpenAI).
+> **Sobre serviços de IA:** Os endpoints de IA previstos inicialmente foram removidos do MVP atual. Nenhuma chave de API de IA é necessária para executar o backend. Consulte o [`README.md`](../README.md) da raiz para detalhes do escopo e do padrão de configuração previsto caso a camada de IA seja reativada.
 
-### 3. Banco de Dados
+### 3. Banco de dados (Migrations e Seed)
 
-*Pendente de configuração pela equipe responsável.*
-
-Quando as migrations estiverem prontas e o banco configurado:
+Com o PostgreSQL em execução (`docker compose up -d` na raiz):
 
 ```bash
-php artisan migrate
+php artisan migrate --seed
 ```
 
-### 4. Rodar o servidor
+O `DatabaseSeeder` cria os 3 usuários de demonstração (senha `senha123`), os pacientes simulados e 5 solicitações em diferentes estágios do fluxo.
+
+### 4. Subir o servidor
 
 ```bash
 php artisan serve
 ```
 
-Disponível em: [http://localhost:8000](http://localhost:8000)
-
-Documentação dos endpoints: [http://localhost:8000/api/documentation](http://localhost:8000/api/documentation)
+- **API:** `http://127.0.0.1:8000`
+- **Swagger UI:** `http://127.0.0.1:8000/api/documentation`
 
 ---
 
-## Estrutura do Projeto
+## Estrutura do Backend
 
 ```text
 backend/
@@ -70,59 +74,70 @@ backend/
 │   ├── Http/
 │   │   ├── Controllers/
 │   │   │   ├── Auth/
-│   │   │   │   └── AuthController.php       ← login / logout
-│   │   │   ├── IA/
-│   │   │   │   └── IAController.php         ← endpoints de IA
-│   │   │   ├── PacienteController.php       ← busca de pacientes
-│   │   │   ├── SolicitacaoController.php    ← solicitações
-│   │   │   ├── ParecerController.php        ← emissão de pareceres
-│   │   │   └── AgendamentoController.php    ← agendamentos
-│   │   └── Requests/
-│   │       └── StoreSolicitacaoRequest.php  ← validação de solicitações
+│   │   │   │   └── AuthController.php       # Login e logout (Sanctum)
+│   │   │   ├── PacienteController.php       # Busca de pacientes no AGHU
+│   │   │   ├── SolicitacaoController.php    # CRUD (sem DELETE), devolução e complemento
+│   │   │   ├── ParecerController.php        # Emissão de parecer e prioridade
+│   │   │   └── RegulacaoController.php      # Agendamento e conclusão pelo NIR
+│   │   ├── Requests/                        # Validações (Store, Update, Devolver, Complementar, Parecer, Regulação)
+│   │   └── Resources/
+│   │       └── SolicitacaoResource.php      # Serialização padronizada das respostas
+│   ├── Models/                              # User, Paciente, Solicitacao, Parecer, Prioridade, Agendamento, Historico
 │   ├── Services/
-│   │   └── AghuService.php                  ← integração com o AGHU
-│   └── OpenApi.php                          ← documentação da API
+│   │   └── AghuService.php                  # Integração HTTP e modo mock do AGHU
+│   └── OpenApi.php                          # Metadados OpenAPI / Swagger
 ├── config/
-│   ├── cors.php                             ← CORS para o Angular
-│   ├── services.php                         ← serviços externos
-│   └── l5-swagger.php                       ← configuração da documentação
-├── routes/
-│   └── api.php                              ← rotas da API
-├── .env.example                             ← variáveis de ambiente
-└── composer.json                            ← dependências PHP
+│   ├── integra.php                          # Ajustes de integração (middleware de autenticação, perfis)
+│   ├── cors.php                             # CORS para o frontend Angular
+│   ├── services.php                         # Configuração do AGHU
+│   └── l5-swagger.php                       # Configuração da documentação Swagger
+├── database/
+│   ├── data/aghu_pacientes.json             # Pacientes simulados (AGHU_MOCK=true)
+│   ├── migrations/                          # Tabelas do domínio e Sanctum
+│   └── seeders/DatabaseSeeder.php           # Dados de demonstração
+├── routes/api.php                           # Definição das rotas da API
+├── tests/                                   # Testes automatizados (PHPUnit)
+├── .env.example                             # Modelo de variáveis de ambiente
+└── composer.json                            # Dependências PHP
 ```
 
 ---
 
-## Endpoints Disponíveis (Escopo Equipe 1)
+## Endpoints Disponíveis
 
-| Método | Endpoint | Descrição | HU |
-|--------|----------|-----------|-----|
-| `POST` | `/api/auth/login` | Autenticar usuário | — |
-| `GET` | `/api/auth/me` | Dados do usuário logado | HU01 |
-| `POST` | `/api/auth/logout` | Encerrar sessão | — |
-| `GET` | `/api/pacientes/{prontuario}` | Buscar paciente no AGHU | HU01 |
-| `GET` | `/api/solicitacoes` | Listar solicitações | HU02 |
-| `POST` | `/api/solicitacoes` | Criar solicitação | HU02 |
-| `GET` | `/api/solicitacoes/{solicitaco}` | Consultar solicitação | HU02 |
-| `PUT` | `/api/solicitacoes/{solicitaco}` | Atualizar solicitação | HU02 |
-| `PATCH` | `/api/solicitacoes/{solicitaco}` | Atualizar parcialmente | HU02 |
-| `POST` | `/api/solicitacoes/{solicitacao}/devolver` | Devolver solicitação | — |
-| `POST` | `/api/pareceres` | Registrar parecer | HU07 |
-| `POST` | `/api/agendamentos` | Criar agendamento | — |
-| `POST` | `/api/ia/descricao` | Auxiliar descrição clínica | HU03 |
-| `POST` | `/api/ia/resumo` | Gerar resumo | HU05 |
-| `POST` | `/api/ia/prioridade` | Sugerir prioridade | HU06 |
-| `POST` | `/api/ia/parecer` | Auxiliar elaboração de parecer | HU07 |
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `POST` | `/api/auth/login` | Autenticar usuário e obter Bearer Token |
+| `GET` | `/api/auth/me` | Dados do usuário autenticado |
+| `POST` | `/api/auth/logout` | Encerrar sessão e revogar token |
+| `GET` | `/api/pacientes/{prontuario}` | Buscar paciente no AGHU |
+| `GET` | `/api/solicitacoes` | Listar solicitações (cada item traz `alerta` quando aguarda ação do usuário) |
+| `GET` | `/api/alertas/resumo` | Quantidade de solicitações com alerta (sino) para o usuário logado |
+| `POST` | `/api/solicitacoes` | Criar solicitação |
+| `GET` | `/api/solicitacoes/{solicitacao}` | Consultar solicitação específica |
+| `PUT` / `PATCH` | `/api/solicitacoes/{solicitacao}` | Atualizar solicitação |
+| `POST` | `/api/solicitacoes/{solicitacao}/devolver` | Devolver solicitação para complementação (*Pendente*) |
+| `POST` | `/api/solicitacoes/{solicitacao}/complementar` | Enviar informações complementares (*Aguarda triagem*) |
+| `POST` | `/api/pareceres` | Registrar parecer de triagem e prioridade |
+| `POST` | `/api/solicitacoes/{solicitacao}/regulacao` | Registrar regulação NIR (agendamento ou devolução) |
 
-> Todos os endpoints, exceto login, exigem autenticação via Bearer Token.
+> Todos os endpoints, exceto `POST /api/auth/login`, exigem autenticação via `Authorization: Bearer {token}`. O middleware usado é configurável (`INTEGRA_AUTH_MIDDLEWARE`, ver [`../docs/INTEGRACAO-INTEGRA.md`](../docs/INTEGRACAO-INTEGRA.md)).
 
 ---
 
-## Exemplo de Requisição
+## Testes Automatizados
+
+Os testes rodam em SQLite em memória (configurado em `phpunit.xml`), sem afetar o banco PostgreSQL:
+
+```bash
+php vendor/bin/phpunit      # 55 testes
+```
+
+---
+
+## Exemplos de Requisição
 
 ### Login
-
 ```http
 POST /api/auth/login
 Content-Type: application/json
@@ -134,14 +149,12 @@ Content-Type: application/json
 ```
 
 ### Buscar paciente no AGHU
-
 ```http
 GET /api/pacientes/123456
 Authorization: Bearer {token}
 ```
 
 ### Criar solicitação
-
 ```http
 POST /api/solicitacoes
 Authorization: Bearer {token}
@@ -150,9 +163,6 @@ Content-Type: application/json
 {
   "id_paciente": 1,
   "especialidade": "Endocrinologia adulto",
-  "descricao_clinica": "Paciente com DM tipo 2, sem controle glicêmico..."
+  "descricao_clinica": "Paciente com DM tipo 2, sem controle glicêmico há 6 meses."
 }
 ```
-
-
-

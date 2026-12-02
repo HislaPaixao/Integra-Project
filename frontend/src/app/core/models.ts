@@ -32,6 +32,8 @@ export interface Solicitacao {
   descricaoClinica: string;
   dataSolicitacao: string | null;
   prioridade?: string | null;
+  /** Sino: preenchido só quando esta solicitação aguarda ação do usuário logado. */
+  alerta?: { tipo: 'pendencia' | 'resposta' | 'parecer'; desde: string | null } | null;
   paciente?: { id: number; prontuario: string; nome: string | null; cartaoSus: string | null; leito: string | null } | null;
   solicitante?: { id: number; nome: string; crm: string | null } | null;
   pareceres?: { id: number; texto: string; data: string | null }[];

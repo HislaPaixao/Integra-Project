@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AlertaService } from '../core/alerta.service';
 import { ApiService, mensagemDeErro } from '../core/api.service';
 import { ESPECIALIDADES, STATUS_LISTA, Solicitacao } from '../core/models';
 
@@ -34,8 +35,11 @@ import { ESPECIALIDADES, STATUS_LISTA, Solicitacao } from '../core/models';
           <thead><tr><th>#</th><th>Data</th><th>Paciente</th><th>Clínica</th><th>Prior.</th><th>Status</th><th></th></tr></thead>
           <tbody>
             @for (s of lista; track s.id) {
-              <tr>
-                <td>{{ s.id }}</td>
+              <tr [class.nova]="!!s.alerta">
+                <td>
+                  @if (s.alerta) { <span class="sino" [title]="textoAlerta(s)" aria-label="Aguardando sua ação">🔔</span> }
+                  {{ s.id }}
+                </td>
                 <td>{{ s.dataSolicitacao | date: 'dd/MM/yyyy' }}</td>
                 <td>{{ s.paciente?.nome }}<br /><small>Pront. {{ s.paciente?.prontuario }}</small></td>
                 <td>{{ s.especialidade }}</td>
@@ -55,6 +59,9 @@ import { ESPECIALIDADES, STATUS_LISTA, Solicitacao } from '../core/models';
       <div class="modal-fundo" (click)="detalhe = null">
         <div class="modal" (click)="$event.stopPropagation()">
           <h3>Solicitação #{{ d.id }} — {{ d.paciente?.nome }}</h3>
+          @if (d.alerta) {
+            <div class="alerta alerta-aviso">🔔 O médico solicitante respondeu à sua pendência: veja o histórico e emita o parecer.</div>
+          }
           <p><strong>Clínica:</strong> {{ d.especialidade }} · <strong>Solicitante:</strong> {{ d.solicitante?.nome }}
             (CRM {{ d.solicitante?.crm }}) · <strong>Status:</strong> {{ d.status }}</p>
           <p class="texto">{{ d.descricaoClinica }}</p>
@@ -102,6 +109,7 @@ import { ESPECIALIDADES, STATUS_LISTA, Solicitacao } from '../core/models';
 })
 export class AvaliacaoParecerComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly alertas = inject(AlertaService);
 
   readonly clinicas = ESPECIALIDADES;
   readonly statusLista = STATUS_LISTA;
@@ -118,6 +126,12 @@ export class AvaliacaoParecerComponent implements OnInit {
   erroModal = '';
   aviso = '';
   enviando = false;
+
+  textoAlerta(s: Solicitacao): string {
+    return s.alerta?.tipo === 'resposta'
+      ? 'O médico solicitante respondeu: há um novo complemento para analisar.'
+      : 'O regulador pediu mais informações: responda esta pendência.';
+  }
 
   ngOnInit(): void {
     this.carregar();
@@ -168,6 +182,7 @@ export class AvaliacaoParecerComponent implements OnInit {
           this.detalhe = null;
           this.aviso = `Parecer da solicitação #${id} registrado. Novo status: ${r.status}.`;
           this.carregar();
+        this.alertas.atualizar();
         },
         error: (e: unknown) => {
           this.enviando = false;

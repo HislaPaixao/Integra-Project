@@ -486,7 +486,8 @@ await etapa('Histórico registra todas as ações na ordem certa', async () => {
   const r = await api('GET', `/api/solicitacoes/${idPrincipal}`, { token: tokens.regulador });
   verificarStatus(r, 200);
   const acoes = r.corpo.historico.map((h) => h.acao);
-  const esperado = ['CRIACAO', 'EDICAO', 'EDICAO', 'PENDENCIA', 'COMPLEMENTO', 'TRIAGEM', 'REGULACAO'];
+  // Só uma EDICAO: o PUT que tenta mudar apenas o status não altera nada e não gera histórico.
+  const esperado = ['CRIACAO', 'EDICAO', 'PENDENCIA', 'COMPLEMENTO', 'TRIAGEM', 'REGULACAO'];
   verificar(JSON.stringify(acoes) === JSON.stringify(esperado), `histórico = ${acoes.join(' → ')}`);
   verificar(r.corpo.historico.every((h) => h.dataHora && Number.isInteger(h.usuario)), 'registro sem data ou usuário');
 });
@@ -584,6 +585,97 @@ await etapa('NIR devolve o parecer ao solicitante → "Finalizado" sem agendamen
   const acoes = d.corpo.historico.map((h) => h.acao);
   const esperado = ['CRIACAO', 'DEVOLUCAO', 'COMPLEMENTO', 'TRIAGEM', 'REGULACAO'];
   verificar(JSON.stringify(acoes) === JSON.stringify(esperado), `histórico = ${acoes.join(' → ')}`);
+});
+
+secao('6b. Indicador de alerta (sino): pendência → resposta → triagem');
+
+let idSino = null;
+let baseMedico = 0;
+let baseRegulador = 0;
+const totalAlertas = async (perfil) => (await api('GET', '/api/alertas/resumo', { token: tokens[perfil] })).corpo?.total;
+const alertaNaLista = async (perfil, id) => {
+  const r = await api('GET', '/api/solicitacoes', { token: tokens[perfil] });
+  return (r.corpo ?? []).find((x) => x.id === id)?.alerta ?? null;
+};
+
+await etapa('Contadores de partida (médico e regulador)', async () => {
+  baseMedico = await totalAlertas('medico');
+  baseRegulador = await totalAlertas('regulador');
+  verificar(Number.isInteger(baseMedico) && Number.isInteger(baseRegulador), 'contador não é inteiro');
+});
+
+await etapa('Médico cria solicitação nova: ninguém recebe sino', async () => {
+  const r = await api('POST', '/api/solicitacoes', { token: tokens.medico, corpo: novaSolicitacao('345678') });
+  verificarStatus(r, 201);
+  idSino = r.corpo.id;
+  verificar((await totalAlertas('medico')) === baseMedico, 'médico recebeu sino sem motivo');
+  verificar((await totalAlertas('regulador')) === baseRegulador, 'regulador recebeu sino sem motivo');
+});
+
+await etapa('Regulador pede informações (Pendente) → sino acende só para o médico', async () => {
+  const r = await api('POST', '/api/pareceres', {
+    token: tokens.regulador,
+    corpo: { id_solicitacao: idSino, texto_parecer: 'Informar medicações em uso e exames recentes.', status: 'Pendente' },
+  });
+  verificarStatus(r, 201);
+  const alerta = await alertaNaLista('medico', idSino);
+  verificar(alerta?.tipo === 'pendencia', `alerta do médico = ${JSON.stringify(alerta)}`);
+  verificar((await totalAlertas('medico')) === baseMedico + 1, 'contador do médico não subiu');
+  verificar((await alertaNaLista('regulador', idSino)) === null, 'regulador não deveria ter sino neste item');
+});
+
+await etapa('Médico apenas abre a solicitação: o sino continua (some só ao responder)', async () => {
+  const r = await api('GET', `/api/solicitacoes/${idSino}`, { token: tokens.medico });
+  verificarStatus(r, 200);
+  verificar(r.corpo.alerta?.tipo === 'pendencia', 'detalhe sem alerta');
+  verificar((await totalAlertas('medico')) === baseMedico + 1, 'abrir não deveria apagar o sino');
+});
+
+await etapa('Médico responde → sino dele some e acende o do regulador que pediu', async () => {
+  const r = await api('POST', `/api/solicitacoes/${idSino}/complementar`, {
+    token: tokens.medico,
+    corpo: { texto: 'Em uso de metformina 850mg; HbA1c de 6 meses atrás: 9,1%.' },
+  });
+  verificarStatus(r, 200);
+  verificar((await totalAlertas('medico')) === baseMedico, 'contador do médico não voltou ao normal');
+  const alerta = await alertaNaLista('regulador', idSino);
+  verificar(alerta?.tipo === 'resposta', `alerta do regulador = ${JSON.stringify(alerta)}`);
+  verificar((await totalAlertas('regulador')) === baseRegulador + 1, 'contador do regulador não subiu');
+});
+
+await etapa('Regulador tria → sino dele some', async () => {
+  const r = await api('POST', '/api/pareceres', {
+    token: tokens.regulador,
+    corpo: { id_solicitacao: idSino, texto_parecer: 'Informações recebidas. Triagem concluída.', status: 'Triado', prioridade: 'P2' },
+  });
+  verificarStatus(r, 201);
+  verificar((await totalAlertas('regulador')) === baseRegulador, 'contador do regulador não voltou ao normal');
+  verificar((await alertaNaLista('regulador', idSino)) === null, 'item ainda com sino');
+});
+
+await etapa('NIR devolve o parecer → sino acende para o médico (e só para ele)', async () => {
+  const antes = await totalAlertas('medico');
+  const r = await api('POST', `/api/solicitacoes/${idSino}/regulacao`, {
+    token: tokens.nir,
+    corpo: { conduta: 'devolucao_parecer', justificativa: 'Seguir orientação do parecer.' },
+  });
+  verificarStatus(r, 200);
+  verificar((await alertaNaLista('medico', idSino))?.tipo === 'parecer', 'médico sem sino do parecer devolvido');
+  verificar((await totalAlertas('medico')) === antes + 1, 'contador do médico não subiu');
+  verificar((await totalAlertas('regulador')) === baseRegulador, 'regulador não deveria receber sino');
+});
+
+await etapa('Médico abre o parecer devolvido → sino some', async () => {
+  const antes = await totalAlertas('medico');
+  const r = await api('GET', `/api/solicitacoes/${idSino}`, { token: tokens.medico });
+  verificarStatus(r, 200);
+  verificar(r.corpo.alerta?.tipo === 'parecer', 'a resposta deveria trazer o alerta na abertura');
+  verificar((await totalAlertas('medico')) === antes - 1, 'contador do médico não desceu');
+  verificar((await alertaNaLista('medico', idSino)) === null, 'item ainda com sino');
+});
+
+await etapa('Contador exige login (401 sem token)', async () => {
+  verificarStatus(await api('GET', '/api/alertas/resumo'), 401);
 });
 
 secao('7. Outros acessos e encerramento de sessão');

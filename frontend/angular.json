@@ -27,6 +27,7 @@
               }
             ],
             "styles": [
+              "src/tema.css",
               "src/styles.css"
             ],
             "scripts": []
@@ -88,6 +89,7 @@
               }
             ],
             "styles": [
+              "src/tema.css",
               "src/styles.css"
             ],
             "scripts": []

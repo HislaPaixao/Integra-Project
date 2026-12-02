@@ -1,0 +1,43 @@
+/*
+ * ============================================================================
+ *  TEMA — cores, fonte e formas do módulo.
+ *  Para deixar com a cara do INTEGRA, troque SÓ os valores abaixo.
+ *  (Nenhuma outra cor está escrita direto nas telas.)
+ * ============================================================================
+ */
+:root {
+  /* Marca — valores do _variables.scss / themes.scss do INTEGRA */
+  --primary-color: #719c06;      /* verde principal (menu, faixa de título, botão Filtrar/Salvar) */
+  --primary-hover: #318c32;
+  --primary-suave: #e1ebc0;      /* fundo suave verde (avisos informativos) */
+  --primary-texto: #346800;
+  --menu-fundo: #719c06;         /* menu lateral */
+  --menu-texto: #ffffff;
+  --menu-ativo: #318c32;         /* item selecionado do menu */
+  --marca-cor: #2b3a7a;          /* texto "INTEGRA" no topo */
+
+  /* Superfícies e texto */
+  --bg-color: #dddfe1;           /* cinza de fundo do conteúdo */
+  --surface-color: #ffffff;
+  --surface-alt: #f3f5f7;
+  --text-primary: #1b1b1b;
+  --text-secondary: #5e6062;
+  --border-color: #9b9d9f;       /* borda dos campos */
+  --linha-color: #ebedef;        /* linhas de tabela */
+  --botao-neutro: #6e6e6e;       /* botão "Limpar" */
+
+  /* Estados */
+  --error-color: #c00000;
+  --success-color: #318c32;
+  --info-color: #007ddc;
+  --warn-color: #ccad00;
+  --alerta-cor: #c00000;         /* sino e destaque de "novo" */
+  --alerta-fundo: #fceaed;
+
+  /* Forma e tipografia */
+  --radius: 4px;
+  --radius-faixa: 16px;          /* cantos da faixa verde de título */
+  --font-family: 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  --font-titulo: 'Raleway', 'Roboto', sans-serif;
+  --menu-largura: 240px;
+}

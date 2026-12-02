@@ -25,7 +25,7 @@ use App\Http\Controllers\RegulacaoController;
 Route::post('/auth/login',  [\App\Http\Controllers\Auth\AuthController::class, 'login']);
 
 // Rotas protegidas por token JWT (Sanctum)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(config('integra.auth_middleware', 'auth:sanctum'))->group(function () {
 
     // Retorna os dados do usuário logado (nome, CRM, perfil)
     // Usado pelo AuthService do Angular para pré-preencher nome e CRM (HU01)
@@ -82,4 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // NIR finaliza solicitação triada: agendamento ou devolução do parecer
     Route::post('/solicitacoes/{solicitacao}/regulacao', [RegulacaoController::class, 'store']);
+
+    // Contador do sino (menu)
+    Route::get('/alertas/resumo', [SolicitacaoController::class, 'alertasResumo']);
 });

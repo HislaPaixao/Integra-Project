@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AlertaService } from '../core/alerta.service';
 import { ApiService, mensagemDeErro } from '../core/api.service';
 import { Solicitacao } from '../core/models';
 
@@ -18,8 +19,11 @@ import { Solicitacao } from '../core/models';
           <thead><tr><th>#</th><th>Data</th><th>Paciente</th><th>Clínica</th><th>Status</th><th></th></tr></thead>
           <tbody>
             @for (s of lista; track s.id) {
-              <tr>
-                <td>{{ s.id }}</td>
+              <tr [class.nova]="!!s.alerta">
+                <td>
+                  @if (s.alerta) { <span class="sino" [title]="textoAlerta(s)" aria-label="Aguardando sua ação">🔔</span> }
+                  {{ s.id }}
+                </td>
                 <td>{{ s.dataSolicitacao | date: 'dd/MM/yyyy' }}</td>
                 <td>{{ s.paciente?.nome }}</td>
                 <td>{{ s.especialidade }}</td>
@@ -38,6 +42,9 @@ import { Solicitacao } from '../core/models';
       <div class="modal-fundo" (click)="detalhe = null">
         <div class="modal" (click)="$event.stopPropagation()">
           <h3>Solicitação #{{ d.id }} — {{ d.paciente?.nome }}</h3>
+          @if (d.alerta) {
+            <div class="alerta alerta-aviso">🔔 @if (d.alerta?.tipo === 'parecer') { O NIR devolveu o parecer desta solicitação: leia a orientação no histórico abaixo. } @else { O regulador pediu mais informações. Responda abaixo para resolver a pendência. }</div>
+          }
           <p><strong>Clínica:</strong> {{ d.especialidade }} · <strong>Status:</strong> {{ d.status }}
             @if (d.prioridade) { · <strong>Prioridade:</strong> {{ d.prioridade }} }</p>
           <p class="texto">{{ d.descricaoClinica }}</p>
@@ -68,6 +75,7 @@ import { Solicitacao } from '../core/models';
 })
 export class MinhasSolicitacoesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly alertas = inject(AlertaService);
 
   lista: Solicitacao[] = [];
   detalhe: Solicitacao | null = null;
@@ -76,6 +84,12 @@ export class MinhasSolicitacoesComponent implements OnInit {
   erroModal = '';
   aviso = '';
   enviando = false;
+
+  textoAlerta(s: Solicitacao): string {
+    return s.alerta?.tipo === 'parecer'
+      ? 'O NIR devolveu o parecer: leia a orientação no histórico.'
+      : 'O regulador pediu mais informações: responda esta pendência.';
+  }
 
   ngOnInit(): void {
     this.carregar();
@@ -96,7 +110,14 @@ export class MinhasSolicitacoesComponent implements OnInit {
     this.complemento = '';
     this.erroModal = '';
     this.api.detalhar(id).subscribe({
-      next: (d) => (this.detalhe = d),
+      next: (d) => {
+        this.detalhe = d;
+        // Abrir um parecer devolvido apaga o sino: atualiza a lista e o contador do menu.
+        if (d.alerta?.tipo === 'parecer') {
+          this.carregar();
+          this.alertas.atualizar();
+        }
+      },
       error: (e: unknown) => (this.erro = mensagemDeErro(e)),
     });
   }
@@ -110,6 +131,7 @@ export class MinhasSolicitacoesComponent implements OnInit {
         this.detalhe = null;
         this.aviso = `Informações da solicitação #${id} enviadas. Ela voltou para a triagem.`;
         this.carregar();
+        this.alertas.atualizar();
       },
       error: (e: unknown) => {
         this.enviando = false;

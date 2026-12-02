@@ -124,7 +124,14 @@ class SolicitacaoController extends Controller
         }
 
         $solicitacao->load(['paciente', 'solicitante', 'pareceres', 'prioridade', 'historico', 'agendamentos']);
-        return new SolicitacaoResource($solicitacao);
+        $dados = (new SolicitacaoResource($solicitacao))->resolve($request);
+
+        // Aviso de "parecer devolvido pelo NIR": não exige resposta, então some quando o solicitante abre.
+        if ($solicitacao->alerta_tipo === 'parecer' && $solicitacao->alertaParaUsuario($usuario)) {
+            $solicitacao->limparAlerta();
+        }
+
+        return response()->json($dados);
     }
 
 
@@ -255,8 +262,11 @@ class SolicitacaoController extends Controller
 
     public function update(UpdateSolicitacaoRequest $request, Solicitacao $solicitacao): JsonResponse
     {
-        $solicitacao->update($request->validated());
-        $solicitacao->registrarHistorico($request->user(), 'EDICAO', 'Solicitação editada pelo solicitante.');
+        $dados = $request->validated();
+        if ($dados !== []) {
+            $solicitacao->update($dados);
+            $solicitacao->registrarHistorico($request->user(), 'EDICAO', 'Solicitação editada pelo solicitante.');
+        }
         return response()->json(new SolicitacaoResource($solicitacao->load(['paciente'])));
     }
 
@@ -333,6 +343,7 @@ class SolicitacaoController extends Controller
         // Status e histórico mudam juntos: se um falhar, nenhum dos dois é gravado.
         DB::transaction(function () use ($solicitacao, $request, $motivo) {
             $solicitacao->update(['status' => Solicitacao::STATUS_PENDENTE]);
+            $solicitacao->sinalizar(User::PERFIL_SOLICITANTE, 'pendencia', (int) $solicitacao->id_solicitante);
 
             $solicitacao->historico()->create([
                 'id_usuario' => $request->user()->id,
@@ -374,10 +385,39 @@ class SolicitacaoController extends Controller
         $texto = $request->validated('texto');
 
         DB::transaction(function () use ($solicitacao, $request, $texto) {
+            // Quem pediu as informações é quem recebe o sino com a resposta.
+            $pedido = $solicitacao->historico()
+                ->whereIn('acao', ['PENDENCIA', 'DEVOLUCAO'])
+                ->orderByDesc('id_historico')
+                ->first();
+
             $solicitacao->update(['status' => Solicitacao::STATUS_AGUARDA_TRIAGEM]);
             $solicitacao->registrarHistorico($request->user(), 'COMPLEMENTO', $texto);
+            $solicitacao->sinalizar(User::PERFIL_REGULADOR, 'resposta', $pedido?->id_usuario);
         });
 
         return response()->json(['status' => $solicitacao->status]);
+    }
+
+#[OA\Get(
+    path: "/api/alertas/resumo",
+    summary: "Quantidade de solicitações com alerta (sino)",
+    description: "Devolve quantas solicitações aguardam ação do usuário logado. Usado no contador do menu.",
+    tags: ["Solicitações"],
+    security: [["sanctum" => []]],
+    responses: [
+        new OA\Response(
+            response: 200,
+            description: "Contador de alertas.",
+            content: new OA\JsonContent(properties: [new OA\Property(property: "total", type: "integer", example: 2)])
+        ),
+        new OA\Response(response: 401, description: "Usuário não autenticado.")
+    ]
+)]
+    public function alertasResumo(Request $request): JsonResponse
+    {
+        return response()->json([
+            'total' => Solicitacao::comAlertaPara($request->user())->count(),
+        ]);
     }
 }

@@ -49,7 +49,7 @@ import { Solicitacao } from '../core/models';
           <p><strong>Clínica:</strong> {{ d.especialidade }} · <strong>Prioridade:</strong> {{ d.prioridade ?? '—' }}</p>
           <p class="texto">{{ d.descricaoClinica }}</p>
           @for (p of d.pareceres ?? []; track p.id) {
-            <p class="texto"><strong>Parecer:</strong> {{ p.texto }}</p>
+            <p class="texto"><strong>Parecer / observação do regulador:</strong> {{ p.texto }}</p>
           }
           @if (d.agendamento; as a) {
             <div class="alerta alerta-ok">Agendado para {{ a.data | date: 'dd/MM/yyyy HH:mm' }} — {{ a.local }}</div>

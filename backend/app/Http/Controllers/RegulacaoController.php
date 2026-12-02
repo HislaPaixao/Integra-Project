@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\RegulacaoRequest;
 use App\Models\Solicitacao;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use OpenApi\Attributes as OA;
@@ -58,6 +59,12 @@ class RegulacaoController extends Controller
 
             $solicitacao->update(['status' => Solicitacao::STATUS_FINALIZADO]);
             $solicitacao->registrarHistorico($request->user(), 'REGULACAO', $descricao);
+            if ($dados['conduta'] === RegulacaoRequest::CONDUTA_DEVOLUCAO_PARECER) {
+                // Sino para o médico solicitante: o parecer voltou para ele (some quando ele abrir a solicitação).
+                $solicitacao->sinalizar(User::PERFIL_SOLICITANTE, 'parecer', (int) $solicitacao->id_solicitante);
+            } else {
+                $solicitacao->limparAlerta();
+            }
         });
 
         return response()->json(['status' => $solicitacao->status, 'conduta' => $dados['conduta']]);

@@ -7,8 +7,8 @@ executado em **24/11/2026** com a pilha real: **Angular 18 → proxy `/api` → 
 
 | Camada testada | Como | Resultado | Evidência |
 |---|---|---|---|
-| Backend (unidade + feature) | PHPUnit, SQLite em memória | **44/44 testes, 134 asserções** | [`phpunit-testdox.txt`](evidencias/phpunit-testdox.txt), [`phpunit-junit.xml`](evidencias/phpunit-junit.xml) |
-| API ponta a ponta (3 perfis) | [`fluxo-completo.mjs`](fluxo-completo.mjs) pelo proxy do Angular, banco PostgreSQL | **65/65 verificações**, executado 2× seguidas | [`integracao-api.txt`](evidencias/integracao-api.txt), [`integracao-api.json`](evidencias/integracao-api.json) |
+| Backend (unidade + feature) | PHPUnit, SQLite em memória | **54/55 testes** (44 originais + 8 do alerta + 3 de correções) em 02/12/2026; evidências em `evidencias/` são da rodada de 24/11 (44/44) | [`phpunit-testdox.txt`](evidencias/phpunit-testdox.txt), [`phpunit-junit.xml`](evidencias/phpunit-junit.xml) |
+| API ponta a ponta (3 perfis) | [`fluxo-completo.mjs`](fluxo-completo.mjs) pelo proxy do Angular, banco PostgreSQL | **74/74 verificações** (65 originais + 9 do indicador de alerta), executado 2× seguidas (rodada de 02/12/2026; as evidências em `evidencias/` são da rodada de 24/11) | [`integracao-api.txt`](evidencias/integracao-api.txt), [`integracao-api.json`](evidencias/integracao-api.json) |
 | Persistência no PostgreSQL | Consulta direta com `psql` após o fluxo | Status, prioridade, agendamento e histórico gravados; sem paciente duplicado; tokens revogados | [`postgresql-conferencia.txt`](evidencias/postgresql-conferencia.txt) |
 | Telas (navegador) | Roteiro de demonstração do README, manual, com as 3 personas | **Fluxo completo funcionando** | [14 capturas](evidencias/telas/) |
 | Build de produção do frontend | `ng build` | Sem erros (95 kB transferidos) | — |

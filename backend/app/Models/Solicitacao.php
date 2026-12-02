@@ -59,12 +59,17 @@ class Solicitacao extends Model
         'descricao_clinica',
         'status',
         'data_solicitacao',
+        'alerta_perfil',
+        'alerta_id_usuario',
+        'alerta_tipo',
+        'alerta_em',
     ];
 
     protected function casts(): array
     {
         return [
             'data_solicitacao' => 'datetime',
+            'alerta_em'        => 'datetime',
         ];
     }
 
@@ -110,5 +115,66 @@ class Solicitacao extends Model
             'descricao'  => $descricao,
             'data_hora'  => now(),
         ]);
+    }
+
+    // ─── Indicador de alerta (sino) ──────────────────────────────────────────
+
+    /**
+     * Liga o alerta para um perfil (e, opcionalmente, um usuário específico).
+     * Só grava os campos; quem chama decide se salva junto com outra mudança.
+     */
+    public function sinalizar(string $perfil, string $tipo, ?int $idUsuario = null): void
+    {
+        $this->forceFill([
+            'alerta_perfil'     => $perfil,
+            'alerta_id_usuario' => $idUsuario,
+            'alerta_tipo'       => $tipo,
+            'alerta_em'         => now(),
+        ])->save();
+    }
+
+    /** Apaga o alerta (a ação esperada foi executada). */
+    public function limparAlerta(): void
+    {
+        if ($this->alerta_perfil === null) {
+            return;
+        }
+
+        $this->forceFill([
+            'alerta_perfil'     => null,
+            'alerta_id_usuario' => null,
+            'alerta_tipo'       => null,
+            'alerta_em'         => null,
+        ])->save();
+    }
+
+    /** O alerta desta solicitação é para este usuário? */
+    public function alertaParaUsuario(User $usuario): bool
+    {
+        if ($this->alerta_perfil === null || $this->alerta_perfil !== $usuario->perfil) {
+            return false;
+        }
+
+        // Solicitante: só o dono da solicitação.
+        if ($usuario->perfil === User::PERFIL_SOLICITANTE) {
+            return (int) $this->id_solicitante === (int) $usuario->id;
+        }
+
+        // Demais perfis: o usuário indicado, ou qualquer um do perfil se nenhum foi indicado.
+        return $this->alerta_id_usuario === null || (int) $this->alerta_id_usuario === (int) $usuario->id;
+    }
+
+    /** Solicitações com alerta ativo para o usuário (usado na lista e no contador do menu). */
+    public function scopeComAlertaPara($query, User $usuario)
+    {
+        $query->where('alerta_perfil', $usuario->perfil);
+
+        if ($usuario->perfil === User::PERFIL_SOLICITANTE) {
+            return $query->where('id_solicitante', $usuario->id);
+        }
+
+        return $query->where(function ($q) use ($usuario) {
+            $q->whereNull('alerta_id_usuario')->orWhere('alerta_id_usuario', $usuario->id);
+        });
     }
 }

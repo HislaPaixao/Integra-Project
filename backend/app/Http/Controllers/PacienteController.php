@@ -85,7 +85,15 @@ class PacienteController extends Controller
 
     public function show(string $prontuario): JsonResponse
     {
-        $dados = $this->aghuService->buscarPaciente($prontuario);
+        try {
+            $dados = $this->aghuService->buscarPaciente($prontuario);
+        } catch (\RuntimeException $e) {
+            // AGHU fora do ar/com erro: diferente de "paciente não existe" (404).
+            return response()->json(
+                ['message' => 'AGHU indisponível no momento. Tente novamente em instantes.'],
+                503
+            );
+        }
 
         if (!$dados) {
             return response()->json(

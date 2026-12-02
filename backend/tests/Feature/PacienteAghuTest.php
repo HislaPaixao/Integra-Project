@@ -77,4 +77,24 @@ class PacienteAghuTest extends TestCase
     {
         $this->getJson('/api/pacientes/123456')->assertUnauthorized();
     }
+
+    public function test_aghu_fora_do_ar_retorna_503_e_nao_404(): void
+    {
+        Http::fake(['*' => Http::response([], 500)]);
+        $this->autenticarComo(User::factory()->create());
+
+        $this->getJson('/api/pacientes/123456')
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'AGHU indisponível no momento. Tente novamente em instantes.');
+
+        $this->assertDatabaseCount('pacientes', 0);
+    }
+
+    public function test_aghu_sem_conexao_retorna_503(): void
+    {
+        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
+        $this->autenticarComo(User::factory()->create());
+
+        $this->getJson('/api/pacientes/123456')->assertStatus(503);
+    }
 }

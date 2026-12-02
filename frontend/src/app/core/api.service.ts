@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { API_BASE } from '../modulo.config';
 import { PacienteAghu, Solicitacao } from './models';
 
 export interface FiltrosSolicitacao {
@@ -15,7 +16,7 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   buscarPaciente(prontuario: string): Observable<PacienteAghu> {
-    return this.http.get<PacienteAghu>(`/api/pacientes/${encodeURIComponent(prontuario.trim())}`);
+    return this.http.get<PacienteAghu>(`${API_BASE}/pacientes/${encodeURIComponent(prontuario.trim())}`);
   }
 
   listar(filtros: FiltrosSolicitacao = {}): Observable<Solicitacao[]> {
@@ -25,19 +26,19 @@ export class ApiService {
         params = params.set(chave, valor);
       }
     }
-    return this.http.get<Solicitacao[]>('/api/solicitacoes', { params });
+    return this.http.get<Solicitacao[]>(`${API_BASE}/solicitacoes`, { params });
   }
 
   detalhar(id: number): Observable<Solicitacao> {
-    return this.http.get<Solicitacao>(`/api/solicitacoes/${id}`);
+    return this.http.get<Solicitacao>(`${API_BASE}/solicitacoes/${id}`);
   }
 
   criar(dados: { id_paciente: number; especialidade: string; descricao_clinica: string }): Observable<{ id: number; status: string }> {
-    return this.http.post<{ id: number; status: string }>('/api/solicitacoes', dados);
+    return this.http.post<{ id: number; status: string }>(`${API_BASE}/solicitacoes`, dados);
   }
 
   complementar(id: number, texto: string): Observable<{ status: string }> {
-    return this.http.post<{ status: string }>(`/api/solicitacoes/${id}/complementar`, { texto });
+    return this.http.post<{ status: string }>(`${API_BASE}/solicitacoes/${id}/complementar`, { texto });
   }
 
   emitirParecer(dados: {
@@ -46,14 +47,14 @@ export class ApiService {
     status: 'Triado' | 'Pendente';
     prioridade?: string;
   }): Observable<{ id: number; status: string }> {
-    return this.http.post<{ id: number; status: string }>('/api/pareceres', dados);
+    return this.http.post<{ id: number; status: string }>(`${API_BASE}/pareceres`, dados);
   }
 
   regular(
     id: number,
     dados: { conduta: 'agendamento' | 'devolucao_parecer'; justificativa: string; data_agendamento?: string; local?: string },
   ): Observable<{ status: string }> {
-    return this.http.post<{ status: string }>(`/api/solicitacoes/${id}/regulacao`, dados);
+    return this.http.post<{ status: string }>(`${API_BASE}/solicitacoes/${id}/regulacao`, dados);
   }
 }
 
